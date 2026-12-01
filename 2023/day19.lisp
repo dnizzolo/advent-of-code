@@ -14,14 +14,9 @@
 (defun read-machine-part (string)
   (apply #'make-machine-part (parse-all-integers string)))
 
-(defstruct (condition-rule (:constructor %make-condition-rule))
+(defstruct (condition-rule (:constructor make-condition-rule
+                               (category comparator value result)))
   category comparator value result)
-
-(defun make-condition-rule (category comparator value result)
-  (%make-condition-rule :category category
-                        :comparator comparator
-                        :value value
-                        :result result))
 
 (defun read-condition-rule (string)
   (let* ((cat (ecase (char string 0) (#\x :x) (#\m :m) (#\a :a) (#\s :s)))
@@ -31,11 +26,8 @@
          (result (a:make-keyword (nstring-upcase (subseq string (1+ pos))))))
     (make-condition-rule cat com value result)))
 
-(defstruct (workflow (:constructor %make-workflow))
+(defstruct (workflow (:constructor make-workflow (name rules)))
   name rules)
-
-(defun make-workflow (name rules)
-  (%make-workflow :name name :rules rules))
 
 (defun read-workflow (string)
   (let* ((pos1 (position #\{ string)) (pos2 (position #\} string))

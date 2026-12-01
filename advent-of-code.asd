@@ -52,6 +52,7 @@
                              (:file "day13")
                              (:file "day14")
                              (:file "day15")
+                             (:file "day16")
                              (:file "day20")
                              (:file "day21")
                              (:file "day25")))
@@ -101,7 +102,9 @@
                              (:file "day04")
                              (:file "day05")
                              (:file "day06")
-                             (:file "day07"))))
+                             (:file "day07")))
+               (:module "2026"
+                :components ((:file "day01"))))
   :in-order-to ((asdf:test-op (asdf:test-op "advent-of-code/test"))))
 
 (defsystem "advent-of-code/test"

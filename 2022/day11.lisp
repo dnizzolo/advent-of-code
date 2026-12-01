@@ -4,7 +4,8 @@
 
 (in-package #:aoc2022.11)
 
-(defstruct monkey
+(defstruct (monkey (:constructor make-monkey
+                       (items operation divisor target-true target-false)))
   items
   operation
   divisor
@@ -41,11 +42,9 @@
                          (divisor (parse-number (read-line in)))
                          (target-true (parse-number (read-line in)))
                          (target-false (parse-number (read-line in))))
-                     (setf monkey (make-monkey :items items
-                                               :operation operation
-                                               :divisor divisor
-                                               :target-true target-true
-                                               :target-false target-false)))
+                     (setf monkey
+                           (make-monkey
+                            items operation divisor target-true target-false)))
                 and collect monkey into monkeys
               finally (return (make-array (length monkeys)
                                           :initial-contents monkeys)))))))

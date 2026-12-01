@@ -16,7 +16,7 @@
 
 (defun build-ring (numbers &optional (key 1))
   (loop with length = (length numbers)
-        with ring = (map 'vector (lambda (n) (make-node :value  (* n key))) numbers)
+        with ring = (map 'vector (lambda (n) (make-node :value (* n key))) numbers)
         for i below length
         do (setf (node-prev (aref ring i)) (aref ring (mod (1- i) length))
                  (node-next (aref ring i)) (aref ring (mod (1+ i) length)))

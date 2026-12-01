@@ -4,16 +4,12 @@
 
 (in-package #:aoc2021.22)
 
-(defstruct (cuboid (:constructor %make-cuboid) (:conc-name nil))
+(defstruct (cuboid (:constructor make-cuboid
+                       (x-low x-high y-low y-high z-low z-high))
+                   (:conc-name nil))
   x-low x-high
   y-low y-high
   z-low z-high)
-
-(defun make-cuboid (x-low x-high y-low y-high z-low z-high)
-  (%make-cuboid
-   :x-low x-low :x-high x-high
-   :y-low y-low :y-high y-high
-   :z-low z-low :z-high z-high))
 
 (defun cuboid-volume (cuboid)
   (* (1+ (- (x-high cuboid) (x-low cuboid)))

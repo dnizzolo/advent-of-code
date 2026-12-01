@@ -18,7 +18,8 @@
     (apply #'make-target-area
            (parse-all-integers (uiop:read-file-string filename)))))
 
-(defstruct (probe (:conc-name nil))
+(defstruct (probe (:constructor make-probe (x-velocity y-velocity))
+                  (:conc-name nil))
   (x-position 0) (y-position 0)
   x-velocity y-velocity)
 
@@ -39,7 +40,7 @@
     (decf y-velocity)))
 
 (defun shoot (target-area x-velocity y-velocity)
-  (loop with probe = (make-probe :x-velocity x-velocity :y-velocity y-velocity)
+  (loop with probe = (make-probe x-velocity y-velocity)
         until (overshotp target-area probe)
         when (on-target-area-p target-area probe)
           return y-max
