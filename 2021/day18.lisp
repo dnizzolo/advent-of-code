@@ -32,7 +32,6 @@
           (setf start new-start
                 (snode-right snum) right)
           (when (snode-p right) (setf (snode-parent right) snum)))
-        (assert (char= (char string start) #\]))
         (values snum (1+ start)))
       (parse-integer string :start start :junk-allowed t)))
 

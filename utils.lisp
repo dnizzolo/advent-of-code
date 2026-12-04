@@ -257,7 +257,9 @@ Algorithm."
 congruences given by TERMS and MODULI and return the smallest positive
 integer solution."
   (declare (type (vector integer) terms moduli))
-  (assert (= (length terms) (length moduli)))
+  (assert
+   (= (length terms) (length moduli)) (terms moduli)
+   "TERMS vector ~a and MODULI vector ~a have different lengths." terms moduli)
   (let* ((n (reduce #'* moduli))
          (m (map 'vector (lambda (r) (/ n r)) moduli))
          (y (map 'vector #'modular-inverse m moduli)))
