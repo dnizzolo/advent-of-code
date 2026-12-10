@@ -16,11 +16,10 @@
         finally (return steps)))
 
 (defun modify-program (program)
-  (loop with counter = (make-counter program)
-        for c across "rvbgyo"
-        collect (make-string (gethash c counter 0) :initial-element c)
-          into chunks
-        finally (return (apply #'concatenate 'string chunks))))
+  (with-output-to-string (out)
+    (loop with counter = (make-counter program)
+          for c across "rvbgyo"
+          do (loop repeat (gethash c counter 0) do (write-char c out)))))
 
 (defun day02 (&aux (program (read-program)))
   (values (count-steps program) (count-steps (modify-program program))))

@@ -6,7 +6,9 @@
 
 (defun read-memory (&optional (relative-pathname #p"2024/inputs/day03.txt"))
   (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
-    (apply #'concatenate 'string (uiop:read-file-lines filename))))
+    (with-output-to-string (out)
+      (dolist (chunk (uiop:read-file-lines filename))
+        (write-string chunk out)))))
 
 (defun sum-of-multiplications (memory &aux (result 0))
   (ppcre:do-register-groups ((#'parse-integer x y))
