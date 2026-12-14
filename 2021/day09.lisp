@@ -1,6 +1,6 @@
 (defpackage #:aoc2021.09
   (:documentation "Smoke Basin.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2021.09)

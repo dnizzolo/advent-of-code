@@ -1,6 +1,6 @@
 (defpackage #:aoc2021.13
   (:documentation "Transparent Origami.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2021.13)

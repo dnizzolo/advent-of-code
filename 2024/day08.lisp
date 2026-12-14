@@ -1,6 +1,6 @@
 (defpackage #:aoc2024.08
   (:documentation "Resonant Collinearity.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2024.08)

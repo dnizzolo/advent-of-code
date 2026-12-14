@@ -1,5 +1,6 @@
 (defpackage #:aoc2026.02
   (:documentation "Fulminating Farmland.")
+  (:local-nicknames (#:s #:serapeum))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2026.02)
@@ -17,7 +18,7 @@
 
 (defun modify-program (program)
   (with-output-to-string (out)
-    (loop with counter = (make-counter program)
+    (loop with counter = (s:frequencies program :test #'eql)
           for c across "rvbgyo"
           do (loop repeat (gethash c counter 0) do (write-char c out)))))
 

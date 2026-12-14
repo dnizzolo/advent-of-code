@@ -1,28 +1,24 @@
 (defpackage #:aoc.utils
   (:documentation "Utilities for Advent of Code.")
   (:use #:cl)
-  (:local-nicknames
-   (#:a #:alexandria.2)
-   (#:q #:queue))
+  (:local-nicknames (#:a #:alexandria) (#:q #:queue))
   (:export
    #:count-digits
    #:detect-cycle
    #:power-of-2-p
    #:with-memoization
    #:define-memo-function
-   #:clear-memo
-   #:make-counter
    #:position-2d
    #:2d-array->list
    #:list->queue
-   #:all-different-p
-   #:all-same-p
    #:parse-all-integers
    #:transpose
    #:triangular
    #:bit-vector->integer
    #:extended-gcd
    #:modular-inverse
+   #:modular-expt
+   #:number-not-invertible-in-modulo
    #:chinese-remainder-theorem
    #:define-test))
 
@@ -30,8 +26,13 @@
 
 (defun count-digits (number &optional (base 10))
   "Return the number of digits needed to represent NUMBER in base BASE."
-  (declare (type (integer 0) number))
-  (1+ (floor (log number base))))
+  (declare (type (integer 0) number)
+           (type (integer 2) base))
+  (cond ((zerop number) 1)
+        ((= base 2) (integer-length number))
+        (t (loop until (zerop number)
+                 do (setf number (floor number base))
+                 count 1))))
 
 (defun detect-cycle (function initial-value &key (test #'eql))
   "Find a cycle in the sequence of iterated FUNCTION values, starting at
@@ -69,54 +70,49 @@ index at which the cycle starts and the first value in the cycle."
 
 (defmacro with-memoization ((hash-table &rest key-forms) &body body)
   "Memoize the results of BODY into HASH-TABLE under the key obtained by
- evaluating all the KEY-FORMS. HASH-TABLE is expected to be a symbol
- naming an hash-table. If BODY exits by means of a non-local transfer
- of control, the associated return value is not cached in HASH-TABLE."
-  (declare (type symbol hash-table))
+ evaluating KEY-FORMS (directly if a single form, or as a list if
+ multiple). If BODY exits by means of a non-local transfer of control,
+ nothing is cached."
+  (assert key-forms () "WITH-MEMOIZATION requires at least one key form.")
   (a:with-gensyms (table key value found-p)
-    `(let ((,table ,hash-table)
-           (,key (list ,@key-forms)))
-       (multiple-value-bind (,value ,found-p)
-           (gethash ,key ,table)
-         (if ,found-p
-             ,value
-             (setf (gethash ,key ,table)
-                   (progn ,@body)))))))
+    (let ((key-expr (if (rest key-forms)
+                        `(list ,@key-forms)
+                        (first key-forms))))
+      `(let ((,table ,hash-table)
+             (,key ,key-expr))
+         (multiple-value-bind (,value ,found-p)
+             (gethash ,key ,table)
+           (if ,found-p
+               ,value
+               (setf (gethash ,key ,table)
+                     (progn ,@body))))))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defun lambda-list-variables (lambda-list)
+    "Return the parameter variables bound by ordinary LAMBDA-LIST."
+    (multiple-value-bind (required optional rest keys allow-other-keys aux)
+        (a:parse-ordinary-lambda-list lambda-list)
+      (declare (ignore allow-other-keys))
+      (append required
+              (mapcar #'first optional)
+              (when rest (list rest))
+              (mapcar #'cadar keys)
+              (mapcar #'first aux)))))
 
 (defmacro define-memo-function ((name lambda-list &rest key-forms) &body body)
-  "Define a memoized function at top level. If KEY-FORMS are provided
-they are used to create a list that serves as key into the hash-table.
-Forms in KEY-FORMS may refer to parameters in the LAMBDA-LIST."
-  `(memoize-defun (defun ,name ,lambda-list ,@body)
-                  ,(when key-forms
-                     `(lambda ,lambda-list (list ,@key-forms)))))
-
-(defun memoize-defun (name key-fn)
-  "Replace NAME's global function definition with its memoized
- version. Store the hash table for memoization in symbol NAME's plist
- under the key :MEMO."
-  (flet ((memo (function)
-           (let ((table (make-hash-table :test #'equal))
-                 (key-fn (or key-fn (lambda (&rest args) args))))
-             (setf (get name :memo) table)
-             (lambda (&rest args)
-               (multiple-value-bind (value found-p)
-                   (gethash (apply key-fn args) table)
-                 (if found-p
-                     value
-                     (setf (gethash (apply key-fn args) table)
-                           (apply function args))))))))
-    (setf (fdefinition name) (memo (fdefinition name)))))
-
-(defun clear-memo (name)
-  "Clear the hash table of NAME's memoized function."
-  (let ((table (get name :memo)))
-    (when table (clrhash table))))
-
-(defun make-counter (bag &key (key #'identity) (test #'eql))
-  (let ((counter (make-hash-table :test test)))
-    (map nil (lambda (item) (incf (gethash (funcall key item) counter 0))) bag)
-    counter))
+  "Define a memoized function NAME. If KEY-FORMS are provided, they form
+the cache key; otherwise all parameters in LAMBDA-LIST are used.
+Re-evaluating this form resets the memoization table."
+  (multiple-value-bind (forms declarations docstring)
+      (a:parse-body body :documentation t)
+    (let ((keys (or key-forms (lambda-list-variables lambda-list))))
+      (a:with-gensyms (table)
+        `(let ((,table (make-hash-table :test #'equal)))
+           (defun ,name ,lambda-list
+             ,@(when docstring (list docstring))
+             ,@declarations
+             (with-memoization (,table ,@keys)
+               ,@forms)))))))
 
 (defun position-2d (item array &key (test #'eql))
   "Find the first position in ARRAY which is equal to ITEM as defined by
@@ -138,20 +134,10 @@ occurrence as multiple values."
                         collect (aref array i j)))))
 
 (defun list->queue (list)
-  "Create a queue with the elements of LIST in the order they appear."
+  "Create a queue with the elements of LIST."
   (let ((q (q:make-queue (length list))))
     (dolist (item list q)
       (q:enqueue q item))))
-
-(defun all-different-p (sequence &key (test #'eql))
-  "Check if the elements in SEQUENCE are all different, i.e., SEQUENCE
-is a set."
-  (every (lambda (item) (= 1 (count item sequence :test test))) sequence))
-
-(defun all-same-p (sequence &key (test #'eql))
-  "Check if the elements in SEQUENCE are all the same."
-  (let ((length (length sequence)))
-    (or (zerop length) (= length (count (elt sequence 0) sequence :test test)))))
 
 (defun parse-all-integers (string &key (start 0) (end (length string)) (radix 10))
   "Parse all the integers in STRING ignoring other contents and return
@@ -177,7 +163,7 @@ them in a list."
 (defun triangular (n)
   "Compute the sum of the naturals from 1 to N."
   (declare (type (integer 0) n))
-  (* 1/2 (* n (1+ n))))
+  (/ (* n (1+ n)) 2))
 
 (defun bit-vector->integer (bit-vector &key (start 0) (end (length bit-vector)))
   "Convert the bit-vector BIT-VECTOR from START to END (not included) to
@@ -198,7 +184,7 @@ the corresponding integer."
          (loop with result = 1
                with base = (mod base modulus)
                while (plusp power)
-               when (logand power 1)
+               when (oddp power)
                  do (setf result (mod (* result base) modulus))
                do (setf power (ash power -1)
                         base (mod (* base base) modulus))
@@ -256,7 +242,7 @@ Algorithm."
   "Apply the Chinese Remainder Theorem to solve the system of
 congruences given by TERMS and MODULI and return the smallest positive
 integer solution."
-  (declare (type (vector integer) terms moduli))
+  (declare (type vector terms moduli))
   (assert
    (= (length terms) (length moduli)) (terms moduli)
    "TERMS vector ~a and MODULI vector ~a have different lengths." terms moduli)
@@ -285,4 +271,5 @@ the name of the current package as per convention."
             `(parachute:is-values (,day-function-symbol)
                ,@comparators)
             ;; Extract COMP and EXPECT from ((COMP EXPECT)).
-            `(,(caar comparators) ,(cadar comparators) (,day-function-symbol))))))
+            `(parachute:is ,(caar comparators) ,(cadar comparators)
+                           (,day-function-symbol))))))

@@ -1,6 +1,6 @@
 (defpackage #:aoc2026.01
   (:documentation "Dusty Shed.")
-  (:local-nicknames (#:pq #:min-priority-queue))
+  (:local-nicknames (#:pq #:min-priority-queue) (#:s #:serapeum))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2026.01)
@@ -20,7 +20,7 @@
        (pq:extract-min heap)
        (pq:extract-min heap))))
 
-(defun day01 (&aux (counter (make-counter (read-ids))))
+(defun day01 (&aux (counter (s:frequencies (read-ids) :test #'eql)))
   (values (common-3 counter :max)
           (common-3 counter :min)))
 

@@ -1,6 +1,6 @@
 (defpackage #:aoc2022.10
   (:documentation "Cathode-Ray Tube.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2022.10)

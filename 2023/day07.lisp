@@ -1,6 +1,6 @@
 (defpackage #:aoc2023.07
   (:documentation "Camel Cards.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria) (#:s #:serapeum))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2023.07)
@@ -20,7 +20,7 @@
          (ranking (map 'list (lambda (c) (position c card-ranks)) hand)))
     (loop for c across (remove-duplicates hand)
           for sub = (substitute c #\J hand)
-          for counter = (make-counter sub)
+          for counter = (s:frequencies sub :test #'eql)
           maximize (position (sort (a:hash-table-values counter) #'<)
                              type-ranks
                              :test #'equal)

@@ -1,12 +1,13 @@
 (defpackage #:aoc2024.11
   (:documentation "Plutonian Pebbles.")
+  (:local-nicknames (#:s #:serapeum))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2024.11)
 
 (defun read-stones (&optional (relative-pathname #p"2024/inputs/day11.txt"))
   (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
-    (make-counter (parse-all-integers (uiop:read-file-line filename)))))
+    (s:frequencies (parse-all-integers (uiop:read-file-line filename)) :test #'eql)))
 
 (defun blink (stones &aux (blinked (make-hash-table)))
   (maphash
@@ -25,7 +26,8 @@
 (defun blinks (stones blinks)
   (loop for current = stones then (blink current)
         repeat blinks
-        finally (return (loop for amount being the hash-values of current sum amount))))
+        finally (return (loop for amount being the hash-values of current
+                              sum amount))))
 
 (defun day11 (&aux (stones (read-stones)))
   (values (blinks stones 25) (blinks stones 75)))

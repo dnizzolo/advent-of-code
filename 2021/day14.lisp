@@ -1,5 +1,6 @@
 (defpackage #:aoc2021.14
   (:documentation "Extended Polymerization.")
+  (:local-nicknames (#:s #:serapeum))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2021.14)
@@ -27,7 +28,7 @@
 
 (defun apply-polymerization-rules (template rules n)
   (loop with adj = (make-adjacent-polymers-hash-table template)
-        with counter = (make-counter template)
+        with counter = (s:frequencies template :test #'eql)
         repeat n
         do (loop with next-adj = (make-hash-table :test #'equal)
                  for couple being the hash-keys of adj using (hash-value amount)

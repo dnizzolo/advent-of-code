@@ -1,6 +1,6 @@
 (defpackage #:aoc2023.20
   (:documentation "Pulse Propagation.")
-  (:local-nicknames (#:a #:alexandria.2) (#:q #:queue))
+  (:local-nicknames (#:a #:alexandria) (#:q #:queue))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2023.20)

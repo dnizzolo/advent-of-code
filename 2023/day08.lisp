@@ -1,6 +1,6 @@
 (defpackage #:aoc2023.08
   (:documentation "Haunted Wastelands.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2023.08)

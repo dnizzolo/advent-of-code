@@ -1,6 +1,6 @@
 (defpackage #:aoc2026.05
   (:documentation "Rhythmic Factory.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2026.05)

@@ -1,6 +1,6 @@
 (defpackage #:aoc2022.16
   (:documentation "Proboscidea Volcanium.")
-  (:local-nicknames (#:a #:alexandria.2))
+  (:local-nicknames (#:a #:alexandria))
   (:use #:cl #:aoc.utils))
 
 (in-package #:aoc2022.16)
