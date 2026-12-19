@@ -17,25 +17,15 @@
         finally (return bitv)))
 
 (defclass packet ()
-  ((version
-    :initarg :version
-    :reader version)
-   (type-id
-    :initarg :type-id
-    :reader type-id)))
+  ((version :initarg :version :reader version)
+   (type-id :initarg :type-id :reader type-id)))
 
 (defclass literal-packet (packet)
-  ((literal
-    :initarg :literal
-    :reader literal)))
+  ((literal :initarg :literal :reader literal)))
 
 (defclass operator-packet (packet)
-  ((length-type-id
-    :initarg :length-type-id
-    :reader length-type-id)
-   (sub-packets
-    :initarg :sub-packets
-    :reader sub-packets)))
+  ((length-type-id :initarg :length-type-id :reader length-type-id)
+   (sub-packets :initarg :sub-packets :reader sub-packets)))
 
 (defun parse-packet (bv &optional (start 0))
   (let ((version (bit-vector->integer bv :start start :end (incf start 3)))
@@ -60,12 +50,12 @@
                   start)))))
 
 (defun parse-literal-packet (bv &optional (start 0) &aux (literal 0))
-  (loop (let ((morep (= (bit bv start) 1)))
-          (setf literal (+ (* literal 16)
-                           (bit-vector->integer bv
-                                                :start (incf start)
-                                                :end (incf start 4))))
-          (unless morep (return (values literal start))))))
+  (loop
+    (let ((morep (= (bit bv start) 1)))
+      (setf literal (logior (ash literal 4)
+                            (bit-vector->integer bv :start (incf start)
+                                                    :end (incf start 4))))
+      (unless morep (return (values literal start))))))
 
 (defun parse-operator-packet (bv &optional (start 0))
   (let ((length-type-id (prog1 (bit bv start) (incf start))))
@@ -84,34 +74,32 @@
               do (setf start new-start)
               finally (return (values length-type-id sub-packets start))))))
 
-(defgeneric treeduce (function obj &key key))
+(defgeneric version-sum (object))
 
-(defmethod treeduce (function (obj literal-packet) &key (key #'identity))
-  (declare (ignorable function))
-  (funcall key obj))
+(defmethod version-sum ((object packet))
+  (version object))
 
-(defmethod treeduce (function (obj operator-packet) &key (key #'identity))
-  (reduce function
-          (sub-packets obj)
-          :key (lambda (sub) (treeduce function sub :key key))
-          :initial-value (funcall key obj)))
+(defmethod version-sum ((object operator-packet))
+  (+ (call-next-method)
+     (reduce #'+ (sub-packets object) :key #'version-sum)))
 
-(defgeneric evaluate (obj))
+(defgeneric evaluate (object))
 
-(defmethod evaluate ((obj literal-packet))
-  (literal obj))
+(defmethod evaluate ((object literal-packet))
+  (literal object))
 
-(defmethod evaluate ((obj operator-packet))
-  (let ((operations #(#'+ #'* #'min #'max nil
-                      (lambda (p q) (if (> p q) 1 0))
-                      (lambda (p q) (if (< p q) 1 0))
-                      (lambda (p q) (if (= p q) 1 0)))))
-    (reduce (eval (aref operations (type-id obj))) (sub-packets obj) :key #'evaluate)))
+(defmethod evaluate ((object operator-packet))
+  (let ((op (ecase (type-id object)
+              (0 #'+)
+              (1 #'*)
+              (2 #'min)
+              (3 #'max)
+              (5 (lambda (p q) (if (> p q) 1 0)))
+              (6 (lambda (p q) (if (< p q) 1 0)))
+              (7 (lambda (p q) (if (= p q) 1 0))))))
+    (reduce op (sub-packets object) :key #'evaluate)))
 
-(defun day16 ()
-  (let ((packet (read-packet)))
-    (values
-     (treeduce #'+ packet :key #'version)
-     (evaluate packet))))
+(defun day16 (&aux (packet (read-packet)))
+  (values (version-sum packet) (evaluate packet)))
 
 (define-test (= 945) (= 10637009915279))
