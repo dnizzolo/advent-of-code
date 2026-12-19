@@ -21,7 +21,7 @@
         for position in (list (floor mean) (ceiling mean))
         minimize (loop for crab in crabs
                        for dist = (abs (- crab position))
-                       sum (triangular dist))))
+                       sum (arithmetic-sum 1 dist))))
 
 (defun day07 (&aux (crabs (read-crab-positions)))
   (values (day07/part-1 crabs) (day07/part-2 crabs)))

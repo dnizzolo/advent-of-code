@@ -13,7 +13,8 @@
    #:list->queue
    #:parse-all-integers
    #:transpose
-   #:triangular
+   #:arithmetic-sum
+   #:moebius
    #:bit-vector->integer
    #:extended-gcd
    #:modular-inverse
@@ -160,10 +161,29 @@ them in a list."
   "Return the transpose of the list of lists MATRIX."
   (apply #'mapcar #'list matrix))
 
-(defun triangular (n)
-  "Compute the sum of the naturals from 1 to N."
-  (declare (type (integer 0) n))
-  (/ (* n (1+ n)) 2))
+(defun arithmetic-sum (start end &optional (step 1))
+  "Compute the sum of the arithmetic series from START to END with common
+difference STEP."
+  (declare (type integer start end step))
+  (assert (/= step 0) (step) "STEP must be non-zero.")
+  (if (or (and (plusp step) (> start end))
+          (and (minusp step) (< start end)))
+      0
+      (let* ((count (1+ (truncate (- end start) step)))
+             (last-term (+ start (* (1- count) step))))
+        (/ (* count (+ start last-term)) 2))))
+
+(defun moebius (n)
+  "Compute the Moebius function of N."
+  (declare (type (integer 1) n))
+  (loop with sign = 1
+        for d from 2 while (<= (* d d) n)
+        when (zerop (mod n d))
+          do (setf n (/ n d)
+                   sign (- sign))
+             (when (zerop (mod n d))
+               (return 0))
+        finally (return (if (> n 1) (- sign) sign))))
 
 (defun bit-vector->integer (bit-vector &key (start 0) (end (length bit-vector)))
   "Convert the bit-vector BIT-VECTOR from START to END (not included) to
@@ -273,3 +293,21 @@ the name of the current package as per convention."
             ;; Extract COMP and EXPECT from ((COMP EXPECT)).
             `(parachute:is ,(caar comparators) ,(cadar comparators)
                            (,day-function-symbol))))))
+
+(defclass timing-report (parachute:plain) ())
+
+(defmethod parachute:summarize :after ((report timing-report))
+  (let* ((test-results (remove-if-not
+                        (lambda (r)
+                          (and (typep r 'parachute:test-result)
+                               (parachute:duration r)))
+                        (parachute:results report)))
+         (slowest (sort test-results #'> :key #'parachute:duration)))
+    (format t "~&~%;; Top 5 slowest tests:~%")
+    (dotimes (i (min 5 (length slowest)))
+      (let* ((r (aref slowest i))
+             (test (parachute:expression r)))
+        (format t "  ~,3fs  ~a::~a~%"
+                (parachute:duration r)
+                (package-name (parachute:home test))
+                (parachute:name test))))))

@@ -14,9 +14,10 @@ year 2021 is implemented in the package `:aoc2021.11` as the function
 ## Testing
 
 To run all tests use `(asdf:test-system :advent-of-code)` from the
-Lisp REPL. In order to run a test for a specific day call
-`parachute:test` with that day's package as argument, for example for
-day 14 of the 2021 event or day 10 of the 2022 event:
+Lisp REPL, or `(parachute:test (parachute:test-packages)`. In order to
+run a test for a specific day call `parachute:test` with that day's
+package as argument, for example for day 14 of the 2021 event or day
+10 of the 2022 event:
 
 ```
 AOC2021.14> (parachute:test *package*)
@@ -24,6 +25,10 @@ AOC2021.14> (parachute:test *package*)
 AOC2021.14> (parachute:test (find-package :aoc2022.10))
 ; Omitted test output.
 ```
+
+Alternatively it's possible to run all tests with a report of the 5
+slowest tests with `(parachute:test (parachute:test-packages) :report
+'timing-report)` from the `"AOC.UTILS"` package.
 
 ## Pitfalls
 

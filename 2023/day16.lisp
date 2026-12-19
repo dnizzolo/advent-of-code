@@ -4,74 +4,102 @@
 
 (in-package #:aoc2023.16)
 
-(defun read-cavern (&optional (relative-pathname #p"2023/inputs/day16.txt"))
-  (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
-    (let ((lines (uiop:read-file-lines filename)))
-      (make-array (list (length lines) (length (first lines)))
-                  :initial-contents lines :element-type 'character))))
+;; Tile codes: 0='.', 1='|', 2='-', 3='\', 4='/', 5=wall sentinel.
+;; Directions: 0=north, 1=south, 2=west, 3=east.
+(defun read-cavern (&optional (path #p"2023/inputs/day16.txt"))
+  (let* ((filename (asdf:system-relative-pathname :advent-of-code path))
+         (lines (uiop:read-file-lines filename))
+         (n (length lines))
+         (m (length (first lines)))
+         (stride (+ m 2))
+         (grid (make-array (* (+ n 2) stride)
+                           :element-type '(unsigned-byte 8)
+                           :initial-element 5)))
+    (loop for i below n
+          for line in lines
+          for row-off = (* (1+ i) stride)
+          do (loop for j below m
+                   for ch character = (char line j)
+                   do (setf (aref grid (+ row-off (1+ j)))
+                            (ecase ch
+                              (#\. 0)
+                              (#\| 1)
+                              (#\- 2)
+                              (#\\ 3)
+                              (#\/ 4)))))
+    (values grid n m stride)))
 
-;; 0 -> north.
-;; 1 -> south.
-;; 2 -> west.
-;; 3 -> east.
-(defun tick (i j dir)
-  (declare (optimize (speed 3) (debug 0) (safety 0) (space 0) (compilation-speed 0)))
-  (declare (type (integer 0 3) dir))
-  (declare (type (integer 0 255) i j))
-  (let ((r (svref #(-1 1 0 0) dir))
-        (c (svref #(0 0 -1 1) dir)))
-    (list (+ i r) (+ j c) dir)))
+(defun count-energized (grid stride seen stack deltas start-pos start-dir)
+  (declare (type (simple-array (unsigned-byte 8) (*)) grid seen)
+           (type (simple-array fixnum (*)) stack)
+           (type (simple-array fixnum (4)) deltas)
+           (type fixnum stride start-pos)
+           (type (integer 0 3) start-dir))
+  (fill seen 0)
+  (let ((count 0) (sp 1))
+    (declare (type fixnum count sp))
+    (setf (aref stack 0) (logior (ash start-pos 2) start-dir))
+    (loop while (plusp sp)
+          do (decf sp)
+             (let* ((entry (aref stack sp))
+                    (pos (ash entry -2))
+                    (dir (logand entry 3)))
+               (declare (type fixnum entry pos)
+                        (type (integer 0 3) dir))
+               (loop
+                 (let ((tile (aref grid pos)))
+                   (when (= tile 5) (return))
+                   (let ((prev (aref seen pos))
+                         (bit (ash 1 dir)))
+                     (when (logtest prev bit) (return))
+                     (when (zerop prev) (incf count))
+                     (setf (aref seen pos) (logior prev bit)))
+                   (case tile
+                     (0) ; '.'
+                     (1  ; '|'
+                      (when (logtest dir 2) ; entered E or W
+                        (setf (aref stack sp) (logior (ash (+ pos stride) 2) 1))
+                        (incf sp)
+                        (setf dir 0)))
+                     (2  ; '-'
+                      (unless (logtest dir 2) ; entered N or S
+                        (setf (aref stack sp) (logior (ash (+ pos 1) 2) 3))
+                        (incf sp)
+                        (setf dir 2)))
+                     (3  ; '\'
+                      (setf dir (logxor dir 2)))
+                     (4  ; '/'
+                      (setf dir (logxor dir 3))))
+                   (incf pos (aref deltas dir))))))
+    count))
 
-(defun adjacent (cavern i j dir
-                 &aux
-                   (char (aref cavern i j))
-                   (n (array-dimension cavern 0))
-                   (m (array-dimension cavern 1)))
-  (declare (optimize (speed 3) (debug 0) (safety 0) (space 0) (compilation-speed 0)))
-  (declare (type fixnum i j dir n m))
-  (declare (type (simple-array character (* *)) cavern))
-  (remove-if-not
-   (lambda (c) (and (< -1 (first c) n) (< -1 (second c) m)))
-   (ecase char
-     (#\. (list (tick i j dir)))
-     (#\| (if (or (= dir 0) (= dir 1))
-              (list (tick i j dir))
-              (list (tick i j 0) (tick i j 1))))
-     (#\- (if (or (= dir 2) (= dir 3))
-              (list (tick i j dir))
-              (list (tick i j 2) (tick i j 3))))
-     (#\\ (list (tick i j (svref #(2 3 0 1) dir))))
-     (#\/ (list (tick i j (svref #(3 2 1 0) dir)))))))
-
-(defun count-energized (cavern i j dir)
-  (declare (optimize (speed 3) (debug 0) (safety 0) (space 0) (compilation-speed 0)))
-  (loop with curr = (list (list i j dir))
-        with seen = (make-hash-table :test #'equal)
-        while curr
-        do (loop with next
-                 for cur in curr
-                 for (x y d) = cur
-                 do (setf (gethash cur seen) t)
-                    (loop for p in (adjacent cavern x y d)
-                          unless (gethash p seen)
-                            do (push p next))
-                 finally (setf curr next))
-        finally (return
-                  (let ((coun (make-hash-table :test #'equal)))
-                    (maphash (lambda (k v)
-                               (declare (ignorable v))
-                               (setf (gethash (list (first k) (second k)) coun) t))
-                             seen)
-                    (hash-table-count coun)))))
-
-(defun day16 (&aux (cavern (read-cavern)))
-  (values (count-energized cavern 0 0 3)
-          (destructuring-bind (n m) (array-dimensions cavern)
-            (max (loop for i below n
-                       maximize (max (count-energized cavern i 0 3)
-                                     (count-energized cavern i (1- m) 2)))
-                 (loop for j below m
-                       maximize (max (count-energized cavern 0 j 1)
-                                     (count-energized cavern (1- n) j 0)))))))
+(defun day16 ()
+  (multiple-value-bind (grid n m stride) (read-cavern)
+    (let ((seen (make-array (length grid)
+                            :element-type '(unsigned-byte 8)
+                            :initial-element 0))
+          ;; At most 2 perpendicular entry pushes per interior cell +
+          ;; 1 initial.
+          (stack (make-array (1+ (* 2 n m))
+                             :element-type 'fixnum
+                             :initial-element 0))
+          (deltas (make-array 4
+                              :element-type 'fixnum
+                              :initial-contents (list (- stride) stride -1 1))))
+      (values
+       (count-energized grid stride seen stack deltas (+ stride 1) 3)
+       (max
+        (loop for i below n
+              for row = (* (1+ i) stride)
+              maximize (max (count-energized
+                             grid stride seen stack deltas (+ row 1) 3)
+                            (count-energized
+                             grid stride seen stack deltas (+ row m) 2)))
+        (loop for j below m
+              for col = (1+ j)
+              maximize (max (count-energized
+                             grid stride seen stack deltas (+ stride col) 1)
+                            (count-energized
+                             grid stride seen stack deltas (+ (* n stride) col) 0))))))))
 
 (define-test (= 8323) (= 8491))

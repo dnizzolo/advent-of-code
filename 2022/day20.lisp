@@ -8,52 +8,79 @@
   (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
     (mapcar #'parse-integer (uiop:read-file-lines filename))))
 
-(defstruct node value prev next)
+(defstruct ring
+  (values #() :type simple-vector)
+  (prev (make-array 0 :element-type 'fixnum) :type (simple-array fixnum (*)))
+  (next (make-array 0 :element-type 'fixnum) :type (simple-array fixnum (*))))
 
-(defmethod print-object ((object node) stream)
-  (print-unreadable-object (object stream :type t :identity t)
-    (format stream "~a" (node-value object))))
+(defun build-ring (numbers)
+  (let* ((values (coerce numbers 'simple-vector))
+         (n (length values))
+         (prev (make-array n :element-type 'fixnum))
+         (next (make-array n :element-type 'fixnum)))
+    (dotimes (i n)
+      (setf (aref prev i) (mod (1- i) n)
+            (aref next i) (mod (1+ i) n)))
+    (make-ring :values values :prev prev :next next)))
 
-(defun build-ring (numbers &optional (key 1))
-  (loop with length = (length numbers)
-        with ring = (map 'vector (lambda (n) (make-node :value (* n key))) numbers)
-        for i below length
-        do (setf (node-prev (aref ring i)) (aref ring (mod (1- i) length))
-                 (node-next (aref ring i)) (aref ring (mod (1+ i) length)))
-        finally (return ring)))
+(defun mix (ring &optional (key 1) (times 1))
+  (declare (type fixnum times))
+  (let* ((values (ring-values ring))
+         (prev (ring-prev ring))
+         (next (ring-next ring))
+         (n (length values))
+         (m (1- n)))
+    (declare (type fixnum n m))
+    (when (plusp m)
+      (let ((shifts (make-array n :element-type 'fixnum))
+            (key-mod (mod key m))
+            (half (ash m -1)))
+        (declare (type fixnum half))
+        (dotimes (i n)
+          (setf (aref shifts i) (mod (* (svref values i) key-mod) m)))
+        (dotimes (rep times)
+          (dotimes (i n)
+            (let ((steps (aref shifts i)))
+              (declare (type fixnum steps))
+              (unless (zerop steps)
+                (let ((p (aref prev i))
+                      (nx (aref next i))
+                      (target 0)
+                      (after 0))
+                  (declare (type fixnum p nx target after))
+                  (setf (aref next p) nx
+                        (aref prev nx) p)
+                  (if (<= steps half)
+                      (let ((curr i))
+                        (declare (type fixnum curr))
+                        (dotimes (k steps)
+                          (setf curr (aref next curr)))
+                        (setf target curr
+                              after (aref next curr)))
+                      (let ((curr i))
+                        (declare (type fixnum curr))
+                        (dotimes (k (- m steps))
+                          (setf curr (aref prev curr)))
+                        (setf after curr
+                              target (aref prev curr))))
+                  (setf (aref next target) i
+                        (aref prev i) target
+                        (aref next i) after
+                        (aref prev after) i)))))))))
+  ring)
 
-(defun mix (nodes)
-  (loop with length = (length nodes)
-        for node across nodes
-        for value = (node-value node)
-        for steps = (mod value (1- length))
-        unless (zerop steps)
-          do (setf (node-next (node-prev node)) (node-next node)
-                   (node-prev (node-next node)) (node-prev node))
-             (let* ((target (loop with curr = node
-                                  repeat steps
-                                  do (setf curr (node-next curr))
-                                  finally (return curr)))
-                    (after (node-next target)))
-               (setf (node-next target) node
-                     (node-prev node) target
-                     (node-next node) after
-                     (node-prev after) node))
-        finally (return nodes)))
-
-(defun grove-sum (nodes)
-  (loop with zero = (find 0 nodes :key #'node-value)
-        with curr = zero
-        for i from 1 to 3000
-        do (setf curr (node-next curr))
-        when (or (= i 1000) (= i 2000) (= i 3000))
-          sum (node-value curr)))
+(defun grove-sum (ring &optional (key 1))
+  (let* ((values (ring-values ring))
+         (next (ring-next ring))
+         (curr (position 0 values)))
+    (* key
+       (loop for i from 1 to 3000
+             do (setf curr (aref next curr))
+             when (or (= i 1000) (= i 2000) (= i 3000))
+               sum (svref values curr)))))
 
 (defun day20 (&aux (numbers (read-encrypted)))
-  (values (grove-sum (mix (build-ring numbers)))
-          (grove-sum (loop with nodes = (build-ring numbers 811589153)
-                           repeat 10
-                           do (setf nodes (mix nodes))
-                           finally (return nodes)))))
+  (values (grove-sum (mix (build-ring numbers) 1 1) 1)
+          (grove-sum (mix (build-ring numbers) 811589153 10) 811589153)))
 
 (define-test (= 1591) (= 14579387544492))

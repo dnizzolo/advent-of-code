@@ -5,54 +5,52 @@
 
 (in-package #:aoc2024.22)
 
-(defun read-initial-numbers (&optional (relative-pathname #p"2024/inputs/day22.txt"))
-  (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
+(defun read-initial-numbers (&optional (path #p"2024/inputs/day22.txt"))
+  (let ((filename (asdf:system-relative-pathname :advent-of-code path)))
     (mapcar #'parse-integer (uiop:read-file-lines filename))))
 
-(defun prune (number)
-  (mod number 16777216))
-
-(defun mix (value number)
-  (logxor value number))
-
+(declaim (inline tick))
 (defun tick (number)
-  (setf number (prune (mix number (* number 64))))
-  (setf number (prune (mix number (floor number 32))))
-  (setf number (prune (mix number (* number 2048)))))
+  (declare (type fixnum number))
+  (setf number (logand #xffffff (logxor number (ash number 6)))
+        number (logand #xffffff (logxor number (ash number -5)))
+        number (logand #xffffff (logxor number (ash number 11)))))
 
-(defun secret-numbers (number)
-  (loop with result = (make-array 2001 :element-type 'integer)
-        initially (setf (aref result 0) number)
-        for i from 1 to 2000
-        do (setf (aref result i) (tick (aref result (1- i))))
-        finally (return result)))
-
-(defun changes (numbers)
-  (loop with length = (1- (length numbers))
-        with result = (make-array length :element-type 'integer)
-        for i from 1 below length
-        do (setf (aref result (1- i)) (- (aref numbers i) (aref numbers (1- i))))
-        finally (return result)))
-
-(defun score (sequence changes)
-  (loop with length = (- (length changes) 3)
-        with result = (make-hash-table :test #'equal)
-        for i below length
-        for pattern = (list (aref changes i) (aref changes (1+ i))
-                            (aref changes (+ i 2)) (aref changes (+ i 3)))
-        unless (gethash pattern result)
-          do (setf (gethash pattern result) (aref sequence (+ i 4)))
-        finally (return result)))
-
-(defun day22 (&aux (numbers (read-initial-numbers)))
-  (loop with score = (make-hash-table :test #'equal)
-        for number in numbers
-        for secret-sequence = (secret-numbers number)
-        for real-sequence = (map 'vector (lambda (n) (mod n 10)) secret-sequence)
-        for changes = (changes real-sequence)
-        for scores = (score real-sequence changes)
-        do (maphash (lambda (key value) (incf (gethash key score 0) value)) scores)
-        sum (aref secret-sequence 2000) into part-1
-        finally (return (values part-1 (reduce #'max (a:hash-table-values score))))))
+(defun day22 (&aux
+                (numbers (read-initial-numbers))
+                (totals (make-array 130321
+                                    :element-type 'fixnum
+                                    :initial-element 0))
+                (seen (make-array 130321
+                                  :element-type 'fixnum
+                                  :initial-element 0))
+                (part-1 0))
+  (loop for initial in numbers
+        for buyer-id from 1
+        do (let ((secret initial)
+                 (previous-price (mod initial 10))
+                 (pattern 0))
+             (declare (type fixnum secret previous-price pattern buyer-id))
+             (dotimes (step 2000)
+               ;; Generate the next secret number.
+               (setf secret (tick secret))
+               ;; Calculate the new price and its change.
+               (let* ((price (mod secret 10))
+                      (change (+ (- price previous-price) 9)))
+                 (declare (type fixnum price change))
+                 ;; Update the rolling four-change pattern.
+                 (setf pattern
+                       (mod (+ (* pattern 19) change) 130321))
+                 ;; After four changes, record the price
+                 ;; if this buyer hasn't encountered the pattern.
+                 (when (>= step 3)
+                   (unless (= (aref seen pattern) buyer-id)
+                     (setf (aref seen pattern) buyer-id)
+                     (incf (aref totals pattern) price)))
+                 (setf previous-price price)))
+             ;; Part 1: the 2000th secret number.
+             (incf part-1 secret)))
+  ;; Return both answers.
+  (values part-1 (reduce #'max totals)))
 
 (define-test (= 15303617151) (= 1727))

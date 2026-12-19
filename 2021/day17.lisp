@@ -49,7 +49,7 @@
 
 (defun min-x-velocity (target-area)
   (loop for v from 0
-        when (>= (triangular v) (x-min target-area)) return v))
+        when (>= (arithmetic-sum 1 v) (x-min target-area)) return v))
 
 (defun max-x-velocity (target-area)
   (x-max target-area))

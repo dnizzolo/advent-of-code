@@ -6,13 +6,9 @@
 
 (defstruct (monkey (:constructor make-monkey
                        (items operation divisor target-true target-false)))
-  items
-  operation
-  divisor
-  target-true
-  target-false)
+  items operation divisor target-true target-false)
 
-(defun read-monkeys (&optional (relative-pathname #p"2022/inputs/day11.txt"))
+(defun read-monkeys (&optional (path #p"2022/inputs/day11.txt"))
   (flet ((parse-initial-items (string)
            (let ((ints (parse-all-integers string)))
              (make-array (length ints)
@@ -31,7 +27,7 @@
                      (lambda (old) (+ old old))))))
          (parse-number (string)
            (car (parse-all-integers string))))
-    (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
+    (let ((filename (asdf:system-relative-pathname :advent-of-code path)))
       (with-open-file (in filename)
         (loop with monkey
               for line = (read-line in nil)
@@ -51,7 +47,7 @@
 
 (defun run-monkeys (monkeys &key (steps 20) worried)
   (let ((inspects (make-array (length monkeys) :initial-element 0))
-        (lcm (apply #'lcm (map 'list #'monkey-divisor monkeys))))
+        (lcm (reduce #'lcm monkeys :key #'monkey-divisor)))
     (dotimes (_ steps)
       (loop for mon across monkeys for i from 0 do
         (with-slots (items operation divisor target-true target-false) mon

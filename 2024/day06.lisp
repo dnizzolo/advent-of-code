@@ -4,65 +4,114 @@
 
 (in-package #:aoc2024.06)
 
-(defun read-map (&optional (relative-pathname #p"2024/inputs/day06.txt"))
-  (let ((filename (asdf:system-relative-pathname :advent-of-code relative-pathname)))
-    (with-open-file (in filename)
-      (loop for line = (read-line in nil)
-            while line
-            collect line into lines
-            finally (return (make-array (list (length lines) (length (first lines)))
-                                        :initial-contents lines))))))
+(defun read-map (&optional (path #p"2024/inputs/day06.txt"))
+  (let* ((filename (asdf:system-relative-pathname :advent-of-code path))
+         (lines (uiop:read-file-lines filename))
+         (height (length lines))
+         (width (length (first lines)))
+         (map (make-array (* width height) :element-type 'character)))
+    (loop for line in lines
+          for y from 0
+          do (loop for char across line
+                   for x from 0
+                   do (setf (schar map (+ (* y width) x)) char)))
+    (values map width height)))
 
-(defun next-direction (direction)
-  (ecase direction
-    (:up :right)
-    (:right :down)
-    (:down :left)
-    (:left :up)))
+(defun build-forward-table (width height)
+  (let* ((cells (* width height))
+         (forward (make-array (* cells 4)
+                              :element-type 'fixnum
+                              :initial-element -1)))
+    (loop for pos below cells
+          for row = (floor pos width)
+          for col = (mod pos width)
+          for base = (* pos 4)
+          do (when (> row 0)
+               (setf (aref forward base) (- pos width)))
+             (when (< col (1- width))
+               (setf (aref forward (+ base 1)) (1+ pos)))
+             (when (< row (1- height))
+               (setf (aref forward (+ base 2)) (+ pos width)))
+             (when (> col 0)
+               (setf (aref forward (+ base 3)) (1- pos))))
+    forward))
 
-(defun next-position (i j direction)
-  (ecase direction
-    (:up (values (1- i) j))
-    (:right (values i (1+ j)))
-    (:down (values (1+ i) j))
-    (:left (values i (1- j)))))
+(defun trace-path (map forward start)
+  (let* ((cells (length map))
+         (visited (make-array cells
+                              :element-type 'bit
+                              :initial-element 0))
+         (state-count (* cells 4))
+         (visited-states (make-array state-count
+                                     :element-type 'bit
+                                     :initial-element 0))
+         (candidates nil)
+         (state (* start 4))
+         (count 0))
+    (loop
+      (setf (sbit visited-states state) 1)
+      (let ((pos (ash state -2)))
+        (unless (= (sbit visited pos) 1)
+          (setf (sbit visited pos) 1)
+          (incf count)
+          (unless (= pos start)
+            (push pos candidates)))
+        (let ((next (aref forward state)))
+          (when (= next -1)
+            (return (values count candidates)))
+          (cond
+            ((char= (schar map next) #\#)
+             ;; Turn right.
+             (setf state (+ (* pos 4)
+                            (logand 3 (1+ (logand state 3))))))
+            (t
+             ;; Move forward.
+             (setf state (+ (* next 4)
+                            (logand state 3))))))))))
 
-(defun reached-positions (map i j &aux (direction :up) (seen (make-hash-table :test #'equal)))
-  (loop
-    (setf (gethash (cons i j) seen) t)
-    (multiple-value-bind (ni nj) (next-position i j direction)
-      (cond ((not (array-in-bounds-p map ni nj))
-             (return seen))
-            ((char= #\# (aref map ni nj))
-             (setf direction (next-direction direction)))
-            (t (setf i ni j nj))))))
+(defun loops-with-obstruction-p (map forward obstruction stamps run-id start)
+  (declare (type simple-string map)
+           (type (simple-array fixnum (*)) forward stamps)
+           (type fixnum obstruction run-id start))
+  (let ((state (* start 4)))
+    (loop
+      ;; Has this position/direction combination been visited?
+      (when (= (aref stamps state) run-id)
+        (return t))
+      (setf (aref stamps state) run-id)
+      (let* ((pos (ash state -2))
+             (next (aref forward state))
+             (direction (logand state 3)))
+        ;; Leaving the map means no loop.
+        (when (= next -1)
+          (return nil))
+        (cond
+          ;; Either the map contains a wall or this is our
+          ;; hypothetical obstruction.
+          ((or (= next obstruction)
+               (char= (schar map next) #\#))
+           (setf state (+ (* pos 4)
+                          (logand 3 (1+ direction)))))
+          ;; Otherwise move forward.
+          (t
+           (setf state (+ (* next 4) direction))))))))
 
-(defun try-obstruction (map i j obstruction-i obstruction-j
-                        &aux (direction :up) (seen (make-hash-table :test #'equal)))
-  (setf (aref map obstruction-i obstruction-j) #\#)
-  (prog1
-      (loop
-        (when (gethash (list i j direction) seen) (return t))
-        (setf (gethash (list i j direction) seen) t)
-        (multiple-value-bind (ni nj) (next-position i j direction)
-          (cond ((not (array-in-bounds-p map ni nj))
-                 (return nil))
-                ((char= #\# (aref map ni nj))
-                 (setf direction (next-direction direction)))
-                (t (setf i ni j nj)))))
-    (setf (aref map obstruction-i obstruction-j) #\.)))
-
-(defun day06 (&aux (map (read-map)))
-  (multiple-value-bind (guard-i guard-j) (position-2d #\^ map)
-    (let ((positions (reached-positions map guard-i guard-j)))
-      (values (hash-table-count positions)
-              (loop for (obstruction-i . obstruction-j) being the hash-keys of positions
-                    unless (and (= obstruction-i guard-i) (= obstruction-j guard-j))
-                      count (try-obstruction
-                             map
-                             guard-i
-                             guard-j
-                             obstruction-i
-                             obstruction-j))))))
+(defun day06 ()
+  (multiple-value-bind (map width height) (read-map)
+    (let ((start (position #\^ map))
+          (forward (build-forward-table width height)))
+      (multiple-value-bind (part1 candidates)
+          (trace-path map forward start)
+        (let* ((stamps (make-array (* width height 4)
+                                   :element-type 'fixnum
+                                   :initial-element 0))
+               (run-id 0)
+               (part2
+                 (loop for obstruction in candidates
+                       count
+                       (loops-with-obstruction-p
+                        map forward obstruction stamps
+                        (incf run-id) start))))
+          (values part1 part2))))))
 
 (define-test (= 4988) (= 1697))

@@ -36,8 +36,9 @@
             (loop for item in (remove-if-not (lambda (n) (char= #\A (char n 2)))
                                              (a:hash-table-keys network))
                   collect (follow-instructions
-                           instructions network item (lambda (c) (char= #\Z (char c 2))))
+                           instructions network item
+                           (lambda (c) (char= #\Z (char c 2))))
                     into steps
-                  finally (return (apply #'lcm steps))))))
+                  finally (return (reduce #'lcm steps))))))
 
 (define-test (= 16343) (= 15299095336639))
